@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://b4oci6ix1aftf"]
 
-[ext_resource type="Script" uid="uid://cstgl5wyhjvqi" path="res://onscreen_keyboard.gd" id="1_ggdiq"]
+[ext_resource type="Script" uid="uid://cstgl5wyhjvqi" path="res://scripts/onscreen_keyboard.gd" id="1_ggdiq"]
 
 [node name="OnscreenKeyboard" type="Control" unique_id=414758171]
 layout_mode = 3

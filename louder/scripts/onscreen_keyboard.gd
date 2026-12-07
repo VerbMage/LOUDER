@@ -9,7 +9,6 @@ const LETTER_ACTIONS := [
 ]
 const SPECIAL_ACTIONS := ["Shift", "Shift 2", "Enter", "Space"]
 
-# Maps action name (e.g. "0", "a", "Shift", "Shift 2", "Enter", "Space") -> Button node
 var action_to_button: Dictionary = {}
 
 @export var normal_color := Color(1.0, 1.0, 1.0, 1.0)
