@@ -9,7 +9,6 @@ const LETTER_ACTIONS := [
 ]
 const SPECIAL_ACTIONS := ["Shift", "Shift 2", "Enter", "Space"]
 
-# Optional HUD nodes inside or near your keyboard Control (safe if missing)
 @export var combo_label_path: NodePath
 @export var smash_bar_path: NodePath
 @export var smash_label_path: NodePath

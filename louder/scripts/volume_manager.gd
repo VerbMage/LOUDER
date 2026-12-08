@@ -60,7 +60,7 @@ func _process(delta: float) -> void:
 		blowout_timer -= delta
 		heat = maxf(0.0, heat - (100.0 / blowout_duration) * delta)
 		heat_changed.emit(heat)
-		
+
 		if blowout_timer <= 0.0:
 			is_blown_out = false
 			volume = 3.0
@@ -100,24 +100,45 @@ func _trigger_blowout() -> void:
 	_emit_volume()
 
 func _emit_volume() -> void:
-	var overload_ratio: float = clampf((volume - 11.0) / (max_overload_volume - 11.0), 0.0, 1.0)
-	volume_changed.emit(volume, overload_ratio)
+	var ratio: float = get_overload_ratio()
+	volume_changed.emit(volume, ratio)
 
 # --- HELPER GETTERS FOR OTHER SYSTEMS ---
+
+func get_overload_ratio() -> float:
+	if is_blown_out or volume <= 11.0:
+		return 0.0
+	return clampf((volume - 11.0) / (max_overload_volume - 11.0), 0.0, 1.0)
 
 func get_damage_multiplier() -> float:
 	if is_blown_out:
 		return 0.25
 	if volume <= 11.0:
-		return lerpf(1.0, 2.2, (volume - 1.0) / 10.0)
-	return 2.2 + ((volume - 11.0) / 9.0) * 2.8
+		return lerpf(1.0, 2.0, (volume - 1.0) / 10.0)
+	return 2.0 + get_overload_ratio() * 4.0
+
+func get_fire_rate_multiplier() -> float:
+	if is_blown_out:
+		return 0.65
+	if volume <= 11.0:
+		return lerpf(1.0, 1.45, (volume - 1.0) / 10.0)
+	return 1.45 + get_overload_ratio() * 1.05
 
 func get_cooldown_multiplier() -> float:
-	if is_blown_out:
-		return 1.5 
-	return clampf(1.0 - (volume - 1.0) * 0.03, 0.45, 1.0)
+	return 1.0 / maxf(0.1, get_fire_rate_multiplier())
 
 func get_enemy_spawn_multiplier() -> float:
+	if is_blown_out:
+		return 0.75
 	if volume <= 11.0:
-		return lerpf(1.0, 1.4, (volume - 1.0) / 10.0)
-	return 1.4 + ((volume - 11.0) / 9.0) * 1.6
+		return lerpf(1.0, 1.5, (volume - 1.0) / 10.0)
+	return 1.5 + get_overload_ratio() * 1.7
+
+func get_screen_shake_strength() -> float:
+	if is_blown_out:
+		return 1.5
+	if volume <= 8.0:
+		return 0.0
+	if volume <= 11.0:
+		return lerpf(0.0, 3.0, (volume - 8.0) / 3.0)
+	return 3.0 + get_overload_ratio() * 15.0

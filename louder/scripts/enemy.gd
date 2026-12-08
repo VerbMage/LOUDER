@@ -28,8 +28,9 @@ func _process(delta: float) -> void:
 			slow_factor = 1.0
 
 	var speed_mult: float = slow_factor
-	if VolumeManager.volume > 11.0:
-		speed_mult *= 1.0 + minf((VolumeManager.volume - 11.0) * 0.08, 0.8)
+	var overload_ratio: float = VolumeManager.get_overload_ratio()
+	if overload_ratio > 0.0:
+		speed_mult *= 1.0 + overload_ratio * 0.8
 
 	position.y += move_speed * speed_mult * delta
 

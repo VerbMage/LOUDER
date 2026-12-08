@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://d2ucgsbauaw8j" path="res://scenes/enemy.tscn" id="2_0wfyh"]
 [ext_resource type="Script" uid="uid://ddbh6a0ppo7lj" path="res://scripts/home_row_abilities.gd" id="3_sugp2"]
 [ext_resource type="PackedScene" uid="uid://b4oci6ix1aftf" path="res://scenes/onscreen_keyboard.tscn" id="4_jyhfs"]
+[ext_resource type="PackedScene" uid="uid://cyimvquy2kvqc" path="res://scenes/crank_hud.tscn" id="5_tbgi4"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_5v6lt"]
 
@@ -98,6 +99,8 @@ grow_horizontal = 2
 combo_label_path = NodePath("../ComboLabel")
 smash_bar_path = NodePath("../SmashBar")
 smash_label_path = NodePath("../SmashLabel")
+
+[node name="CrankHUD" parent="HUD" unique_id=1461038929 instance=ExtResource("5_tbgi4")]
 
 [node name="GarageHpBar" type="ProgressBar" parent="HUD" unique_id=1997505458]
 anchors_preset = 15
