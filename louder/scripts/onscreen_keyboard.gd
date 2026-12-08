@@ -9,13 +9,56 @@ const LETTER_ACTIONS := [
 ]
 const SPECIAL_ACTIONS := ["Shift", "Shift 2", "Enter", "Space"]
 
-var action_to_button: Dictionary = {}
+# Optional HUD nodes inside or near your keyboard Control (safe if missing)
+@export var combo_label_path: NodePath
+@export var smash_bar_path: NodePath
+@export var smash_label_path: NodePath
 
 @export var normal_color := Color(1.0, 1.0, 1.0, 1.0)
+@export var used_color := Color(0.55, 1.0, 0.65, 1.0)
 @export var active_color := Color(0.35, 0.78, 1.0, 1.0)
+@export var locked_color := Color(0.35, 0.35, 0.4, 0.65)
+
+var action_to_button: Dictionary = {}
+var action_to_keycode: Dictionary = {}
+var used_actions: Dictionary = {}
+var held_actions: Dictionary = {}
+
+@onready var combo_label: Label = get_node_or_null(combo_label_path) as Label
+@onready var smash_bar: ProgressBar = get_node_or_null(smash_bar_path) as ProgressBar
+@onready var smash_label: Label = get_node_or_null(smash_label_path) as Label
 
 func _ready() -> void:
+	_build_action_keycode_map()
 	_register_buttons(self)
+
+	if AttackManager:
+		AttackManager.combo_changed.connect(_on_combo_changed)
+		AttackManager.smash_meter_changed.connect(_on_smash_meter_changed)
+		AttackManager.wave_unlocked.connect(_on_wave_unlocked)
+		_on_combo_changed(AttackManager.variety_combo, AttackManager.last_key)
+		_on_smash_meter_changed(AttackManager.smash_meter)
+
+	_refresh_all_key_states()
+
+func _build_action_keycode_map() -> void:
+	action_to_keycode.clear()
+	for digit in NUMBER_ACTIONS:
+		action_to_keycode[digit] = KEY_0 + int(digit)
+	for letter in LETTER_ACTIONS:
+		action_to_keycode[letter] = OS.find_keycode_from_string(letter.to_upper())
+	action_to_keycode["Space"] = KEY_SPACE
+	action_to_keycode["Shift"] = KEY_SHIFT
+	action_to_keycode["Shift 2"] = KEY_SHIFT
+	action_to_keycode["Enter"] = KEY_ENTER
+
+func _is_action_unlocked(action_name: String) -> bool:
+	if AttackManager == null or not action_to_keycode.has(action_name):
+		return true
+	var code: int = action_to_keycode[action_name]
+	if AttackManager.key_defs.has(code):
+		return bool(AttackManager.key_defs[code].get("unlocked", true))
+	return true
 
 func _register_buttons(root: Node) -> void:
 	for child in root.get_children():
@@ -25,7 +68,7 @@ func _register_buttons(root: Node) -> void:
 				action_to_button[matched_action] = child
 				child.focus_mode = Control.FOCUS_NONE
 				child.button_down.connect(_on_button_down.bind(matched_action, child))
-				child.button_up.connect(_on_button_up.bind(child))
+				child.button_up.connect(_on_button_up.bind(matched_action, child))
 		if child.get_child_count() > 0:
 			_register_buttons(child)
 
@@ -49,23 +92,69 @@ func _input(event: InputEvent) -> void:
 	for action_name in action_to_button.keys():
 		var btn: Button = action_to_button[action_name]
 		if event.is_action_pressed(action_name):
-			_set_visual_state(btn, true)
+			if not _is_action_unlocked(action_name):
+				continue
+			held_actions[action_name] = true
+			used_actions[action_name] = true
+			_set_visual_state(action_name, btn, true)
 		elif event.is_action_released(action_name):
-			_set_visual_state(btn, false)
+			held_actions.erase(action_name)
+			_set_visual_state(action_name, btn, false)
 
 func _on_button_down(action_name: String, btn: Button) -> void:
-	_set_visual_state(btn, true)
+	if not _is_action_unlocked(action_name):
+		return
+	held_actions[action_name] = true
+	used_actions[action_name] = true
+	_set_visual_state(action_name, btn, true)
 	virtual_key_triggered.emit(action_name)
 
-func _on_button_up(btn: Button) -> void:
-	_set_visual_state(btn, false)
+func _on_button_up(action_name: String, btn: Button) -> void:
+	held_actions.erase(action_name)
+	_set_visual_state(action_name, btn, false)
 
-func _set_visual_state(btn: Button, is_pressed: bool) -> void:
+func _set_visual_state(action_name: String, btn: Button, is_pressed: bool) -> void:
 	btn.pivot_offset = btn.size * 0.5
+	var unlocked: bool = _is_action_unlocked(action_name)
+	var is_used: bool = used_actions.has(action_name)
+
+	var target_color: Color = normal_color
+	if not unlocked:
+		target_color = locked_color
+	elif is_pressed:
+		target_color = active_color
+	elif is_used:
+		target_color = used_color
+
 	var tween := create_tween()
-	if is_pressed:
-		btn.self_modulate = active_color
+	if is_pressed and unlocked:
+		btn.self_modulate = target_color
 		tween.tween_property(btn, "scale", Vector2(0.92, 0.92), 0.05)
 	else:
-		btn.self_modulate = normal_color
+		btn.self_modulate = target_color
 		tween.tween_property(btn, "scale", Vector2(1.0, 1.0), 0.08)
+
+func _refresh_all_key_states() -> void:
+	for action_name in action_to_button.keys():
+		var btn: Button = action_to_button[action_name]
+		var is_held: bool = held_actions.has(action_name)
+		_set_visual_state(action_name, btn, is_held)
+
+func _on_wave_unlocked(_wave: int) -> void:
+	_refresh_all_key_states()
+
+func _on_combo_changed(combo: int, _last_key: int) -> void:
+	if combo_label:
+		combo_label.text = "COMBO: x%d" % combo if combo > 0 else "COMBO: x0"
+		combo_label.modulate = Color.GOLD if combo >= 5 else Color.WHITE
+
+func _on_smash_meter_changed(meter: float) -> void:
+	if smash_bar:
+		smash_bar.value = meter
+	if smash_label:
+		if meter >= 100.0:
+			smash_label.text = "BAND SMASH READY! [ENTER]"
+			smash_label.modulate = Color.CYAN
+		else:
+			smash_label.text = "SMASH: %d%%" % int(floor(meter))
+			smash_label.modulate = Color.WHITE

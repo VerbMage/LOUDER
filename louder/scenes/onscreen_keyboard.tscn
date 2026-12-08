@@ -20,6 +20,7 @@ offset_bottom = 40.0
 
 [node name="Row1" type="HBoxContainer" parent="VBoxContainer" unique_id=1320252651]
 layout_mode = 2
+alignment = 1
 
 [node name="1" type="Button" parent="VBoxContainer/Row1" unique_id=1807593020]
 custom_minimum_size = Vector2(16.5, 16.5)
@@ -84,6 +85,7 @@ text = "0"
 
 [node name="Row2" type="HBoxContainer" parent="VBoxContainer" unique_id=1606774480]
 layout_mode = 2
+alignment = 1
 
 [node name="q" type="Button" parent="VBoxContainer/Row2" unique_id=1515820904]
 custom_maximum_size = Vector2(16.5, 16.5)
@@ -211,6 +213,7 @@ text = "Enter"
 
 [node name="Row4" type="HBoxContainer" parent="VBoxContainer" unique_id=1247084049]
 layout_mode = 2
+alignment = 1
 
 [node name="Shift" type="Button" parent="VBoxContainer/Row4" unique_id=1422590841]
 custom_maximum_size = Vector2(37.5, 16.5)
