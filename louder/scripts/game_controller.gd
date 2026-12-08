@@ -49,6 +49,7 @@ func _on_enemy_reached_garage(damage: float) -> void:
 		return
 	garage_hp = maxf(0.0, garage_hp - damage)
 	_update_garage_ui()
+	print("DEBUG: garage_hp = ", garage_hp, " | is_game_over = ", is_game_over)
 
 	if garage_hp <= 0.0:
 		_trigger_game_over()
@@ -61,8 +62,13 @@ func _update_garage_ui() -> void:
 func _trigger_game_over() -> void:
 	is_game_over = true
 	spawn_timer.stop()
+	
 	if game_over_panel:
 		game_over_panel.visible = true
+		game_over_panel.move_to_front()
+	
+	get_tree().paused = true
 
 func _on_restart_pressed() -> void:
+	get_tree().paused = false
 	get_tree().reload_current_scene()

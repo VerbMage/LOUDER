@@ -6,9 +6,12 @@ signal reached_garage(damage: float)
 @export var max_hp: float = 30.0
 @export var move_speed: float = 75.0
 @export var door_damage: float = 15.0
+@export var min_y: float = 20.0
 
 var hp: float
 var lane_index: int = 0
+var slow_timer: float = 0.0
+var slow_factor: float = 1.0
 
 @onready var hp_label: Label = $HpLabel
 
@@ -19,10 +22,23 @@ func _ready() -> void:
 	_update_ui()
 
 func _process(delta: float) -> void:
-	var speed_mult: float = 1.0
+	if slow_timer > 0.0:
+		slow_timer -= delta
+		if slow_timer <= 0.0:
+			slow_factor = 1.0
+
+	var speed_mult: float = slow_factor
 	if VolumeManager.volume > 11.0:
-		speed_mult = 1.0 + minf((VolumeManager.volume - 11.0) * 0.08, 0.8)
+		speed_mult *= 1.0 + minf((VolumeManager.volume - 11.0) * 0.08, 0.8)
+
 	position.y += move_speed * speed_mult * delta
+
+func knockback(distance: float) -> void:
+	position.y = maxf(min_y, position.y - distance)
+
+func apply_slow(duration: float, factor: float = 0.5) -> void:
+	slow_timer = maxf(slow_timer, duration)
+	slow_factor = minf(slow_factor, factor)
 
 func take_damage(amount: float) -> void:
 	hp -= amount
