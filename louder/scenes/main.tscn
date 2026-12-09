@@ -54,9 +54,15 @@ position = Vector2(300, 0)
 
 [node name="SpawnTimer" type="Timer" parent="." unique_id=1986845562]
 wait_time = 2.0
+one_shot = true
 autostart = true
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=771696969]
+
+[node name="WaveLabel" type="Label" parent="HUD" unique_id=1780354009]
+offset_right = 40.0
+offset_bottom = 23.0
+text = "Wave"
 
 [node name="ComboLabel" type="Label" parent="HUD" unique_id=252292584]
 anchors_preset = 1
@@ -103,13 +109,12 @@ smash_label_path = NodePath("../SmashLabel")
 [node name="CrankHUD" parent="HUD" unique_id=1461038929 instance=ExtResource("5_tbgi4")]
 
 [node name="GarageHpBar" type="ProgressBar" parent="HUD" unique_id=1997505458]
-anchors_preset = 15
-anchor_right = 1.0
+anchors_preset = 2
+anchor_top = 1.0
 anchor_bottom = 1.0
-offset_right = -752.0
-offset_bottom = -598.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_top = -27.0
+offset_right = 200.0
+grow_vertical = 0
 theme_override_font_sizes/font_size = 16
 
 [node name="GameOverPanel" type="Control" parent="HUD" unique_id=1119902763]
