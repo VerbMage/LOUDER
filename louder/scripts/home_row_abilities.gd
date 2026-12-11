@@ -38,13 +38,18 @@ func _get_lane_x(lane_index: int) -> float:
 func _get_garage_y() -> float:
 	return garage_door.global_position.y if garage_door else 620.0
 
+func _enemy_matches_lane(enemy: Area2D, lane_x: float) -> bool:
+	if enemy.has_method("is_in_lane"):
+		return enemy.is_in_lane(lane_x, lane_half_width)
+	return absf(enemy.global_position.x - lane_x) <= lane_half_width
+
 func _get_lane_enemies(lane_index: int) -> Array[Area2D]:
 	var result: Array[Area2D] = []
 	if lane_index < 0 or lane_index >= lane_markers.size():
 		return result
 	var lane_x: float = lane_markers[lane_index].global_position.x
 	for child in enemy_container.get_children():
-		if child is Area2D and absf(child.global_position.x - lane_x) <= lane_half_width:
+		if child is Area2D and _enemy_matches_lane(child, lane_x):
 			result.append(child)
 	return result
 

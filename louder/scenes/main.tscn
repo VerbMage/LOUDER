@@ -4,8 +4,11 @@
 [ext_resource type="PackedScene" uid="uid://d2ucgsbauaw8j" path="res://scenes/enemy.tscn" id="2_0wfyh"]
 [ext_resource type="Script" uid="uid://ddbh6a0ppo7lj" path="res://scripts/home_row_abilities.gd" id="3_sugp2"]
 [ext_resource type="PackedScene" uid="uid://b4oci6ix1aftf" path="res://scenes/onscreen_keyboard.tscn" id="4_jyhfs"]
+[ext_resource type="Script" uid="uid://drkd1ppx5jtjp" path="res://scripts/top_row_abilities.gd" id="4_o6xl0"]
 [ext_resource type="Script" uid="uid://drd5tgf8xcrjf" path="res://scripts/ui_chaos.gd" id="4_tefeu"]
 [ext_resource type="PackedScene" uid="uid://cyimvquy2kvqc" path="res://scenes/crank_hud.tscn" id="5_tbgi4"]
+[ext_resource type="Script" uid="uid://bhp8qbfwkaspc" path="res://scripts/bottom_row_abilities.gd" id="5_tipki"]
+[ext_resource type="Script" uid="uid://cc8bgossqr5al" path="res://scripts/number_and_special_abilities.gd" id="6_85g3d"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_5v6lt"]
 
@@ -29,6 +32,15 @@ enemy_scene = ExtResource("2_0wfyh")
 
 [node name="HomeRowAbilities" type="Node" parent="." unique_id=791489989]
 script = ExtResource("3_sugp2")
+
+[node name="TopRowAbilities" type="Node" parent="." unique_id=2027984599]
+script = ExtResource("4_o6xl0")
+
+[node name="BottomRowAbilities" type="Node" parent="." unique_id=60820648]
+script = ExtResource("5_tipki")
+
+[node name="NumberAndSpecialAbilities" type="Node" parent="." unique_id=927998233]
+script = ExtResource("6_85g3d")
 
 [node name="GarageDoor" type="Area2D" parent="." unique_id=1181088691 groups=["garage_door"]]
 position = Vector2(3, 300)

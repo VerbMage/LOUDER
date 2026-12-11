@@ -9,17 +9,23 @@ signal all_waves_cleared()
 @export var min_spawn_interval: float = 0.25
 @export var max_garage_hp: float = 100.0
 @export var intermission_duration: float = 3.0
+@export var onscreen_keyboard_path: NodePath
 
 # Enemy count per wave (Waves 1 to 4)
 @export var enemies_per_wave: Array[int] = [12, 18, 25, 34]
-# Optional: scale enemy HP slightly each wave
+# Base enemy HP per wave
 @export var enemy_hp_per_wave: Array[float] = [30.0, 40.0, 52.0, 65.0]
+
+# Archetype wave rules
+@export var inspector_start_wave: int = 2
+@export var inspector_spawn_chance: float = 0.30
+@export var boss_waves: Array[int] = [4]
 
 const WAVE_UNLOCK_BANNERS := {
 	1: "WAVE 1: HOME ROW UNLOCKED (Strum / Snare / Low Note)",
-	2: "WAVE 2: TOP ROW UNLOCKED (Chord / Tom Roll / Slap)",
+	2: "WAVE 2: TOP ROW UNLOCKED (Chord / Tom Roll / Slap) — NOISE INSPECTORS INCOMING!",
 	3: "WAVE 3: BOTTOM ROW UNLOCKED (Palm Mute / Hi-Hat / Walking Line)",
-	4: "WAVE 4: NUMBER ROW + FULL BAND UNLOCKED (Shred / Crash / Bass Drop / Shift / Space / Enter)"
+	4: "WAVE 4: FULL BAND UNLOCKED — THE LANDLORD APPROACHES! LIGHT ALL KEYS FOR SOLO!"
 }
 
 var garage_hp: float = 100.0
@@ -29,6 +35,7 @@ var current_wave: int = 1
 var enemies_to_spawn: int = 0
 var enemies_alive: int = 0
 var wave_in_progress: bool = false
+var _boss_spawned_this_wave: bool = false
 
 @onready var lane_markers: Array[Node] = $LaneMarkers.get_children()
 @onready var enemy_container: Node = $EnemyContainer
@@ -36,6 +43,7 @@ var wave_in_progress: bool = false
 @onready var garage_hp_bar: ProgressBar = $HUD/GarageHpBar
 @onready var game_over_panel: Control = $HUD/GameOverPanel
 @onready var restart_button: Button = $HUD/GameOverPanel/RestartButton
+@onready var onscreen_keyboard: Control = get_node_or_null(onscreen_keyboard_path) as Control
 
 # Optional HUD labels (safe if not added to scene yet)
 @onready var wave_label: Label = get_node_or_null("HUD/WaveLabel") as Label
@@ -50,6 +58,8 @@ func _ready() -> void:
 		game_over_panel.visible = false
 	if restart_button:
 		restart_button.pressed.connect(_on_restart_pressed)
+	if onscreen_keyboard and onscreen_keyboard.has_signal("full_keyboard_solo_triggered"):
+		onscreen_keyboard.full_keyboard_solo_triggered.connect(_on_full_keyboard_solo_triggered)
 
 	spawn_timer.one_shot = true
 	spawn_timer.timeout.connect(_on_spawn_timer_timeout)
@@ -67,8 +77,8 @@ func _start_wave(wave: int) -> void:
 	enemies_to_spawn = enemies_per_wave[idx]
 	enemies_alive = 0
 	wave_in_progress = true
+	_boss_spawned_this_wave = false
 
-	# Unlock the matching keyboard row in AttackManager (which also refreshes KeyboardHUD)
 	if AttackManager:
 		AttackManager.set_wave(current_wave)
 
@@ -78,8 +88,6 @@ func _start_wave(wave: int) -> void:
 	)
 	wave_started.emit(current_wave, banner_text)
 	_update_wave_ui(banner_text)
-
-	# Spawn the first enemy immediately, then schedule the rest
 	_spawn_next_wave_enemy()
 
 func _spawn_next_wave_enemy() -> void:
@@ -111,15 +119,74 @@ func _spawn_enemy() -> void:
 
 	var enemy := enemy_scene.instantiate()
 	var wave_idx: int = clampi(current_wave - 1, 0, enemy_hp_per_wave.size() - 1)
-	enemy.max_hp = enemy_hp_per_wave[wave_idx]
-	enemy.global_position = marker.global_position
-	enemy.lane_index = lane_idx
+	var base_hp: float = enemy_hp_per_wave[wave_idx]
 
+	var is_boss_slot: bool = current_wave in boss_waves and not _boss_spawned_this_wave and enemies_to_spawn == 0
+	if is_boss_slot:
+		_boss_spawned_this_wave = true
+		enemy.archetype = enemy.Archetype.LANDLORD
+		enemy.max_hp = base_hp * 15.0
+		enemy.move_speed = 22.0
+		enemy.door_damage = 65.0
+		var left_x: float = (lane_markers[0] as Marker2D).global_position.x
+		var right_x: float = (lane_markers[mini(2, lane_markers.size() - 1)] as Marker2D).global_position.x
+		enemy.global_position = Vector2((left_x + right_x) * 0.5, marker.global_position.y)
+	elif current_wave >= inspector_start_wave and randf() < inspector_spawn_chance:
+		enemy.archetype = enemy.Archetype.NOISE_INSPECTOR
+		enemy.max_hp = base_hp * 1.45
+		enemy.move_speed = 62.0
+		enemy.door_damage = 18.0
+		enemy.global_position = marker.global_position
+	else:
+		enemy.archetype = enemy.Archetype.NORMAL
+		enemy.max_hp = base_hp
+		enemy.global_position = marker.global_position
+
+	enemy.lane_index = lane_idx
 	enemy.enemy_died.connect(_on_enemy_removed)
 	enemy.reached_garage.connect(_on_enemy_reached_garage)
 
 	enemies_alive += 1
 	enemy_container.add_child(enemy)
+
+func _on_full_keyboard_solo_triggered() -> void:
+	if is_game_over:
+		return
+
+	_update_wave_ui("FULL KEYBOARD SOLO!! SCREEN-CLEARING ENCORE BLAST!")
+	_spawn_full_keyboard_solo_vfx()
+
+	for child in enemy_container.get_children():
+		if is_instance_valid(child) and child.has_method("take_damage"):
+			child.take_damage(99999.0)
+
+func _spawn_full_keyboard_solo_vfx() -> void:
+	var vp := get_viewport()
+	var vp_size: Vector2 = vp.get_visible_rect().size if vp else Vector2(1280.0, 720.0)
+	if vp_size.x <= 10.0 or vp_size.y <= 10.0:
+		vp_size = Vector2(1280.0, 720.0)
+
+	var flash := ColorRect.new()
+	flash.size = vp_size
+	flash.global_position = Vector2.ZERO
+	flash.color = Color(1.0, 0.95, 0.4, 0.85)
+	add_child(flash)
+
+	var flash_tween := create_tween()
+	flash_tween.tween_property(flash, "modulate:a", 0.0, 0.65)
+	flash_tween.tween_callback(flash.queue_free)
+
+	for i in range(mini(3, lane_markers.size())):
+		var lx: float = (lane_markers[i] as Marker2D).global_position.x
+		var beam := ColorRect.new()
+		beam.size = Vector2(150.0, vp_size.y)
+		beam.global_position = Vector2(lx - 75.0, 0.0)
+		beam.color = [Color.CYAN, Color.GOLD, Color.MAGENTA][i % 3]
+		add_child(beam)
+
+		var beam_tween := create_tween()
+		beam_tween.tween_property(beam, "modulate:a", 0.0, 0.55)
+		beam_tween.tween_callback(beam.queue_free)
 
 func _on_enemy_removed(_enemy: Node) -> void:
 	enemies_alive = maxi(0, enemies_alive - 1)
@@ -152,8 +219,7 @@ func _check_wave_cleared() -> void:
 
 	if current_wave >= enemies_per_wave.size():
 		all_waves_cleared.emit()
-		_update_wave_ui("SETLIST COMPLETE! ALL 4 WAVES CLEARED!")
-		# Optional: trigger victory screen here, or keep looping encore waves
+		_update_wave_ui("SETLIST COMPLETE! THE LANDLORD EVICTED!")
 		return
 
 	_update_wave_ui("WAVE %d CLEARED! Next row unlocking..." % current_wave)

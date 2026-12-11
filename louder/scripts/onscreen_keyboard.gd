@@ -1,6 +1,7 @@
 extends Control
 
 signal virtual_key_triggered(action_name: String)
+signal full_keyboard_solo_triggered()
 
 const NUMBER_ACTIONS := ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 const LETTER_ACTIONS := [
@@ -23,6 +24,9 @@ var action_to_keycode: Dictionary = {}
 var used_actions: Dictionary = {}
 var held_actions: Dictionary = {}
 
+var _boss_solo_active: bool = false
+var _solo_fired_this_wave: bool = false
+
 @onready var combo_label: Label = get_node_or_null(combo_label_path) as Label
 @onready var smash_bar: ProgressBar = get_node_or_null(smash_bar_path) as ProgressBar
 @onready var smash_label: Label = get_node_or_null(smash_label_path) as Label
@@ -37,6 +41,8 @@ func _ready() -> void:
 		AttackManager.wave_unlocked.connect(_on_wave_unlocked)
 		_on_combo_changed(AttackManager.variety_combo, AttackManager.last_key)
 		_on_smash_meter_changed(AttackManager.smash_meter)
+		if AttackManager.current_wave >= 4:
+			_boss_solo_active = true
 
 	_refresh_all_key_states()
 
@@ -84,6 +90,14 @@ func _match_button_to_action(btn: Button) -> String:
 				return special
 	return ""
 
+func _mark_action_used(action_name: String) -> void:
+	used_actions[action_name] = true
+	if action_name == "Shift" and action_to_button.has("Shift 2"):
+		used_actions["Shift 2"] = true
+	elif action_name == "Shift 2" and action_to_button.has("Shift"):
+		used_actions["Shift"] = true
+	_check_full_keyboard_solo()
+
 func _input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
@@ -94,7 +108,7 @@ func _input(event: InputEvent) -> void:
 			if not _is_action_unlocked(action_name):
 				continue
 			held_actions[action_name] = true
-			used_actions[action_name] = true
+			_mark_action_used(action_name)
 			_set_visual_state(action_name, btn, true)
 		elif event.is_action_released(action_name):
 			held_actions.erase(action_name)
@@ -104,13 +118,37 @@ func _on_button_down(action_name: String, btn: Button) -> void:
 	if not _is_action_unlocked(action_name):
 		return
 	held_actions[action_name] = true
-	used_actions[action_name] = true
+	_mark_action_used(action_name)
 	_set_visual_state(action_name, btn, true)
 	virtual_key_triggered.emit(action_name)
 
 func _on_button_up(action_name: String, btn: Button) -> void:
 	held_actions.erase(action_name)
 	_set_visual_state(action_name, btn, false)
+
+func _check_full_keyboard_solo() -> void:
+	if not _boss_solo_active or _solo_fired_this_wave:
+		return
+	if action_to_button.is_empty():
+		return
+
+	if used_actions.size() >= action_to_button.size():
+		_solo_fired_this_wave = true
+		_play_solo_keyboard_wave()
+		full_keyboard_solo_triggered.emit()
+
+func _play_solo_keyboard_wave() -> void:
+	var idx: int = 0
+	for action_name in action_to_button.keys():
+		var btn: Button = action_to_button[action_name]
+		if not is_instance_valid(btn):
+			continue
+		btn.self_modulate = Color(1.0, 0.92, 0.25, 1.0)
+		var tween := create_tween()
+		tween.tween_interval(float(idx) * 0.012)
+		tween.tween_property(btn, "scale", Vector2(1.18, 1.18), 0.08)
+		tween.tween_property(btn, "scale", Vector2(1.0, 1.0), 0.14)
+		idx += 1
 
 func _set_visual_state(action_name: String, btn: Button, is_pressed: bool) -> void:
 	btn.pivot_offset = btn.size * 0.5
@@ -139,7 +177,11 @@ func _refresh_all_key_states() -> void:
 		var is_held: bool = held_actions.has(action_name)
 		_set_visual_state(action_name, btn, is_held)
 
-func _on_wave_unlocked(_wave: int) -> void:
+func _on_wave_unlocked(wave: int) -> void:
+	if wave >= 4:
+		_boss_solo_active = true
+		_solo_fired_this_wave = false
+		used_actions.clear()
 	_refresh_all_key_states()
 
 func _on_combo_changed(combo: int, _last_key: int) -> void:
